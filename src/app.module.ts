@@ -1,21 +1,18 @@
-import { Module } from '@nestjs/common';
-import { createObserveModule } from '@nestjs/observe';
-import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
-
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+import { Module } from "@nestjs/common";
+import { AppController } from "./app.controller.js";
+import { PrismaService } from "./prisma.service.js";
+import { UsersController } from "./users.controller.js";
+import { UsersService } from "./users.service.js";
 
 @Module({
-  imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com
-    ObserveModule.forRoot({
-      appKey: 'YOUR_APP_KEY',
-      appSecret: 'YOUR_APP_SECRET',
-      serviceId: 'maawiz',
-    }),
+  imports: [],
+  controllers: [
+    AppController,
+    UsersController
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    PrismaService,
+    UsersService
+  ],
 })
-export class AppModule {}
+export class AppModule { }
