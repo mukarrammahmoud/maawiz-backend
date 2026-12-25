@@ -1,0 +1,214 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==========================================
+// Enums
+// ==========================================
+
+enum Role {
+  SUPER_ADMIN
+  FACTORY_OWNER
+  FACTORY_MANAGER
+  WORKER
+}
+
+enum DeliveryStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SettlementStatus {
+  OPEN
+  SETTLED
+}
+
+enum PriceChangeMode {
+  PROSPECTIVE // يسري السعر الجديد على التسليمات اللاحقة فقط
+  RETROACTIVE // يعاد احتساب التسليمات السابقة غير المصفّاة
+}
+
+// ==========================================
+// Models
+// ==========================================
+
+model Factory {
+  id        String   @id @default(uuid())
+  name      String
+  currency  String   @default("YER")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users        User[]
+  employments  EmploymentHistory[]
+  categories   Category[]
+  priceHistory CategoryPriceHistory[]
+  deliveries   Delivery[]
+  expenses     Expense[]
+  settlements  Settlement[]
+
+  @@map("factories")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  factoryId    String?  @map("factory_id") // المعمل الحالي فقط (يمنع العمل في معملين بنفس الوقت)
+  name         String
+  phone        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(WORKER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  factory            Factory?               @relation(fields: [factoryId], references: [id], onDelete: SetNull)
+  employments        EmploymentHistory[]
+  priceChanges       CategoryPriceHistory[] @relation("PriceChangedBy")
+  workerDeliveries   Delivery[]             @relation("WorkerDeliveries")
+  reviewedDeliveries Delivery[]             @relation("ReviewerDeliveries")
+  workerExpenses     Expense[]              @relation("WorkerExpenses")
+  approvedExpenses   Expense[]              @relation("ExpenseApprover")
+  settlements        Settlement[]
+
+  @@index([factoryId, role])
+  @@map("users")
+}
+
+model EmploymentHistory {
+  id        String    @id @default(uuid())
+  factoryId String    @map("factory_id")
+  userId    String    @map("user_id")
+  role      Role
+  joinedAt  DateTime  @default(now()) @map("joined_at")
+  leftAt    DateTime? @map("left_at")
+
+  factory Factory @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([factoryId, userId])
+  @@index([userId, leftAt])
+  @@map("employment_history")
+}
+
+model Category {
+  id           String   @id @default(uuid())
+  factoryId    String   @map("factory_id")
+  name         String // اسم النقشة أو نوع المعوز
+  currentPrice Decimal  @map("current_price") @db.Decimal(12, 2)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  factory      Factory                @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  priceHistory CategoryPriceHistory[]
+  deliveries   Delivery[]
+
+  @@unique([factoryId, name])
+  @@index([factoryId, isActive])
+  @@map("categories")
+}
+
+model CategoryPriceHistory {
+  id            String          @id @default(uuid())
+  factoryId     String          @map("factory_id")
+  categoryId    String          @map("category_id")
+  createdById   String          @map("created_by_id")
+  price         Decimal         @db.Decimal(12, 2)
+  mode          PriceChangeMode @default(PROSPECTIVE)
+  effectiveFrom DateTime        @map("effective_from")
+  effectiveTo   DateTime?       @map("effective_to")
+  note          String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+
+  factory   Factory  @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  category  Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  createdBy User     @relation("PriceChangedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([categoryId, effectiveFrom])
+  @@index([factoryId, categoryId])
+  @@map("category_price_history")
+}
+
+model Delivery {
+  id                String         @id @default(uuid())
+  factoryId         String         @map("factory_id")
+  workerId          String         @map("worker_id")
+  categoryId        String         @map("category_id")
+  reviewedById      String?        @map("reviewed_by_id")
+  settlementId      String?        @map("settlement_id")
+  quantity          Int
+  baseUnitPrice     Decimal        @map("base_unit_price") @db.Decimal(12, 2) // لقطة السعر المرجعي
+  adjustedUnitPrice Decimal?       @map("adjusted_unit_price") @db.Decimal(12, 2) // السعر المخفض عند وجود عيب
+  defectNote        String?        @map("defect_note")
+  status            DeliveryStatus @default(PENDING)
+  deliveryDate      DateTime       @map("delivery_date") @db.Date
+  reviewedAt        DateTime?      @map("reviewed_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  factory    Factory     @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  worker     User        @relation("WorkerDeliveries", fields: [workerId], references: [id], onDelete: Restrict)
+  category   Category    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  reviewer   User?       @relation("ReviewerDeliveries", fields: [reviewedById], references: [id], onDelete: SetNull)
+  settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@index([factoryId, workerId, deliveryDate])
+  @@index([factoryId, status])
+  @@index([categoryId, deliveryDate])
+  @@map("deliveries")
+}
+
+model Expense {
+  id           String   @id @default(uuid())
+  factoryId    String   @map("factory_id")
+  workerId     String   @map("worker_id")
+  approvedById String?  @map("approved_by_id")
+  settlementId String?  @map("settlement_id")
+  amount       Decimal  @db.Decimal(12, 2)
+  expenseDate  DateTime @map("expense_date") @db.Date
+  note         String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  factory    Factory     @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  worker     User        @relation("WorkerExpenses", fields: [workerId], references: [id], onDelete: Restrict)
+  approver   User?       @relation("ExpenseApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  settlement Settlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+
+  @@index([factoryId, workerId, expenseDate])
+  @@map("expenses")
+}
+
+model Settlement {
+  id              String           @id @default(uuid())
+  factoryId       String           @map("factory_id")
+  workerId        String           @map("worker_id")
+  periodStart     DateTime         @map("period_start") @db.Date
+  periodEnd       DateTime         @map("period_end") @db.Date
+  openingBalance  Decimal          @default(0) @map("opening_balance") @db.Decimal(12, 2)
+  deliveriesTotal Decimal          @default(0) @map("deliveries_total") @db.Decimal(12, 2)
+  expensesTotal   Decimal          @default(0) @map("expenses_total") @db.Decimal(12, 2)
+  netBalance      Decimal          @default(0) @map("net_balance") @db.Decimal(12, 2)
+  closingBalance  Decimal          @default(0) @map("closing_balance") @db.Decimal(12, 2)
+  status          SettlementStatus @default(OPEN)
+  settledAt       DateTime?        @map("settled_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  factory    Factory    @relation(fields: [factoryId], references: [id], onDelete: Cascade)
+  worker     User       @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  deliveries Delivery[]
+  expenses   Expense[]
+
+  @@index([factoryId, workerId, periodStart, periodEnd])
+  @@index([factoryId, status])
+  @@map("settlements")
+}
