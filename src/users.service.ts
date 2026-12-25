@@ -7,15 +7,15 @@ export class UsersService {
   constructor(private readonly prisma: PrismaService) { }
 
   async findAll() {
-    const users = this.prisma.user.findMany({
-      take: 10,
+    const users = await this.prisma.user.findMany({
       orderBy: {
         createdAt: "desc",
       },
     });
-    if (await users) {
-      return { message: 'error' }
+    if (users.length === 0) {
+      return { message: "No users found", data: [] };
     }
+
     return users
   }
 }
