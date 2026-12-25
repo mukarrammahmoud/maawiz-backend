@@ -8,12 +8,12 @@
  *
  * 🟢 You can import this file directly.
  */
-export type * from './models/Factory'
-export type * from './models/User'
-export type * from './models/EmploymentHistory'
-export type * from './models/Category'
-export type * from './models/CategoryPriceHistory'
-export type * from './models/Delivery'
-export type * from './models/Expense'
-export type * from './models/Settlement'
-export type * from './commonInputTypes'
+export type * from './models/Factory.js'
+export type * from './models/User.js'
+export type * from './models/EmploymentHistory.js'
+export type * from './models/Category.js'
+export type * from './models/CategoryPriceHistory.js'
+export type * from './models/Delivery.js'
+export type * from './models/Expense.js'
+export type * from './models/Settlement.js'
+export type * from './commonInputTypes.js'
