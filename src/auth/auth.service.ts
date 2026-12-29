@@ -17,18 +17,30 @@ export interface JwtPayload {
   factoryId: string | null;
 }
 
+function isPrismaUniqueConstraintError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === 'P2002'
+  );
+}
+
 @Injectable()
 export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
-  ) {}
+  ) { }
 
   async register(dto: CreateAuthDto) {
     const phone = dto.phone.trim();
+    const factoryName = dto.factoryName.trim();
+    const name = dto.name.trim();
 
     const existing = await this.prisma.user.findUnique({
       where: { phone },
+      select: { id: true },
     });
 
     if (existing) {
@@ -37,48 +49,56 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    const { factory, user } = await this.prisma.$transaction(async (tx) => {
-      const factory = await tx.factory.create({
-        data: { name: dto.factoryName.trim() },
+    try {
+      const { factory, user } = await this.prisma.$transaction(async (tx) => {
+        const factory = await tx.factory.create({
+          data: { name: factoryName },
+          select: { id: true, name: true },
+        });
+
+        const user = await tx.user.create({
+          data: {
+            name,
+            phone,
+            passwordHash,
+            role: Role.FACTORY_OWNER,
+            factoryId: factory.id,
+          },
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            role: true,
+            factoryId: true,
+            isActive: true,
+          },
+        });
+
+        await tx.employmentHistory.create({
+          data: {
+            factoryId: factory.id,
+            userId: user.id,
+            role: Role.FACTORY_OWNER,
+          },
+        });
+
+        return { factory, user };
       });
 
-      const user = await tx.user.create({
-        data: {
-          name: dto.name.trim(),
-          phone,
-          passwordHash,
-          role: Role.FACTORY_OWNER,
-          factoryId: factory.id,
-        },
-        select: {
-          id: true,
-          name: true,
-          phone: true,
-          role: true,
-          factoryId: true,
-          isActive: true,
-        },
+      const accessToken = await this.signToken({
+        sub: user.id,
+        phone: user.phone,
+        role: user.role,
+        factoryId: user.factoryId,
       });
 
-      await tx.employmentHistory.create({
-        data: {
-          factoryId: factory.id,
-          userId: user.id,
-          role: Role.FACTORY_OWNER,
-        },
-      });
-
-      return { factory, user };
-    });
-
-    const accessToken = await this.signToken({
-      sub: user.id,
-      phone: user.phone,
-      role: user.role,
-      factoryId: user.factoryId,
-    });
-
-    return { user, factory, accessToken };
+      return { user, factory, accessToken };
+    } catch (error) {
+      if (isPrismaUniqueConstraintError(error)) {
+        throw new ConflictException('رقم الهاتف مستخدم مسبقاً');
+      }
+      throw error;
+    }
   }
 
   async login(dto: LoginDto) {
@@ -86,6 +106,11 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { phone },
+      include: {
+        factory: {
+          select: { id: true, name: true },
+        },
+      },
     });
 
     if (!user || !user.isActive) {
@@ -113,6 +138,7 @@ export class AuthService {
         factoryId: user.factoryId,
         isActive: user.isActive,
       },
+      factory: user.factory,
       accessToken,
     };
   }
