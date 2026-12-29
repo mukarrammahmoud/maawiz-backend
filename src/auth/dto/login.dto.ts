@@ -1,7 +1,8 @@
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsString, MinLength } from 'class-validator';
+import { IsNineDigitPhone } from '../../common/decorators/phone.decorator.js';
 
 export class LoginDto {
-    @IsEmail()
+    @IsNineDigitPhone()
     phone!: string;
 
     @IsString()

@@ -1,11 +1,12 @@
-import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsNotEmpty, IsString, MinLength } from 'class-validator';
+import { IsNineDigitPhone } from '../../common/decorators/phone.decorator.js';
 
 export class CreateAuthDto {
     @IsString()
     @IsNotEmpty()
     name!: string;
 
-    @IsEmail()
+    @IsNineDigitPhone()
     phone!: string;
 
     @IsString()
