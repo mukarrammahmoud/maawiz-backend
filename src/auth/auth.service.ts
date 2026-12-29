@@ -5,9 +5,17 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import type { CreateAuthDto } from './dto/create-auth.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
+
+export interface JwtPayload {
+  sub: string;
+  phone: string;
+  role: Role;
+  factoryId: string | null;
+}
 
 @Injectable()
 export class AuthService {
@@ -39,7 +47,7 @@ export class AuthService {
           name: dto.name.trim(),
           phone,
           passwordHash,
-          role: 'FACTORY_OWNER',
+          role: Role.FACTORY_OWNER,
           factoryId: factory.id,
         },
         select: {
@@ -52,15 +60,23 @@ export class AuthService {
         },
       });
 
+      await tx.employmentHistory.create({
+        data: {
+          factoryId: factory.id,
+          userId: user.id,
+          role: Role.FACTORY_OWNER,
+        },
+      });
+
       return { factory, user };
     });
 
-    const accessToken = await this.signToken(
-      user.id,
-      user.phone,
-      user.role,
-      user.factoryId,
-    );
+    const accessToken = await this.signToken({
+      sub: user.id,
+      phone: user.phone,
+      role: user.role,
+      factoryId: user.factoryId,
+    });
 
     return { user, factory, accessToken };
   }
@@ -81,12 +97,12 @@ export class AuthService {
       throw new UnauthorizedException('بيانات الدخول غير صحيحة');
     }
 
-    const accessToken = await this.signToken(
-      user.id,
-      user.phone,
-      user.role,
-      user.factoryId,
-    );
+    const accessToken = await this.signToken({
+      sub: user.id,
+      phone: user.phone,
+      role: user.role,
+      factoryId: user.factoryId,
+    });
 
     return {
       user: {
@@ -101,17 +117,7 @@ export class AuthService {
     };
   }
 
-  private signToken(
-    userId: string,
-    phone: string,
-    role: string,
-    factoryId: string | null,
-  ) {
-    return this.jwtService.signAsync({
-      sub: userId,
-      phone,
-      role,
-      factoryId,
-    });
+  private signToken(payload: JwtPayload) {
+    return this.jwtService.signAsync(payload);
   }
 }
