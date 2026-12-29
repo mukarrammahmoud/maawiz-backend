@@ -1,1 +1,18 @@
-export class CreateAuthDto {}
+import { IsEmail, IsNotEmpty, IsString, MinLength } from 'class-validator';
+
+export class CreateAuthDto {
+    @IsString()
+    @IsNotEmpty()
+    name!: string;
+
+    @IsEmail()
+    phone!: string;
+
+    @IsString()
+    @MinLength(6)
+    password!: string;
+
+    @IsString()
+    @IsNotEmpty()
+    factoryName!: string;
+}
