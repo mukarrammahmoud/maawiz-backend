@@ -9,16 +9,20 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Role } from '../generated/prisma/client.js';
 import { CategoriesService, type RequestUser } from './categories.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
-import type { UpdateCategoryDto } from './dto/update-category.dto.js';
+import { UpdateCategoryDto } from './dto/update-category.dto.js';
 
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('categories')
 export class CategoriesController {
   constructor(private readonly categoriesService: CategoriesService) { }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
   @Post()
   create(
     @Req() req: Request & { user: RequestUser },
@@ -27,11 +31,13 @@ export class CategoriesController {
     return this.categoriesService.create(req.user, dto);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER, Role.WORKER)
   @Get()
   findAll(@Req() req: Request & { user: RequestUser }) {
     return this.categoriesService.findAll(req.user);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER, Role.WORKER)
   @Get(':id')
   findOne(
     @Req() req: Request & { user: RequestUser },
@@ -40,6 +46,7 @@ export class CategoriesController {
     return this.categoriesService.findOne(req.user, id);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
   @Patch(':id')
   update(
     @Req() req: Request & { user: RequestUser },
@@ -49,6 +56,7 @@ export class CategoriesController {
     return this.categoriesService.update(req.user, id, dto);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
   @Get(':id/price-history')
   getPriceHistory(
     @Req() req: Request & { user: RequestUser },

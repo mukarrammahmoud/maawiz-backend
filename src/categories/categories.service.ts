@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PriceChangeMode } from '../generated/prisma/client.js';
+import { PriceChangeMode, Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import type { CreateCategoryDto } from './dto/create-category.dto.js';
 import type { UpdateCategoryDto } from './dto/update-category.dto.js';
@@ -76,10 +76,14 @@ export class CategoriesService {
     const factoryId = this.requireFactoryId(user);
 
     return this.prisma.category.findMany({
-      where: { factoryId },
+      where: {
+        factoryId,
+        ...(user.role === Role.WORKER ? { isActive: true } : {}),
+      },
       orderBy: { createdAt: 'desc' },
     });
   }
+
 
   async findOne(user: RequestUser, id: string) {
     const factoryId = this.requireFactoryId(user);
