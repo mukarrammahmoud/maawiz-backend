@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import { Role } from '../generated/prisma/client.js';
 import { CategoriesService, type RequestUser } from './categories.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
+import type { PreviewPriceImpactDto } from './dto/preview-price-impact.dto.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('categories')
@@ -55,6 +57,22 @@ export class CategoriesController {
   ) {
     return this.categoriesService.update(req.user, id, dto);
   }
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
+  @Get(':id/price-impact')
+  previewPriceImpact(
+    @Req() req: Request & { user: RequestUser },
+    @Param('id') id: string,
+    @Query() query: PreviewPriceImpactDto,
+  ) {
+    return this.categoriesService.previewPriceImpact
+
+      (
+        req.user,
+        id,
+        query.proposedPrice,
+      );
+  }
+
 
   @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
   @Get(':id/price-history')

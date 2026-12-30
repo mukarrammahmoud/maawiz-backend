@@ -5,7 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PriceChangeMode, Role } from '../generated/prisma/client.js';
+import {
+  DeliveryStatus,
+  PriceChangeMode,
+  Prisma,
+  Role,
+  SettlementStatus,
+} from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import type { CreateCategoryDto } from './dto/create-category.dto.js';
 import type { UpdateCategoryDto } from './dto/update-category.dto.js';
@@ -24,6 +30,10 @@ function getPrismaCode(error: unknown): string | undefined {
   return (error as { code?: string }).code;
 }
 
+function toMoneyDecimal(value: number | string | Prisma.Decimal): Prisma.Decimal {
+  return new Prisma.Decimal(value).toDecimalPlaces(2);
+}
+
 @Injectable()
 export class CategoriesService {
   constructor(private readonly prisma: PrismaService) { }
@@ -38,6 +48,7 @@ export class CategoriesService {
   async create(user: RequestUser, dto: CreateCategoryDto) {
     const factoryId = this.requireFactoryId(user);
     const name = dto.name.trim();
+    const initialPrice = toMoneyDecimal(dto.currentPrice);
     const now = new Date();
 
     try {
@@ -46,7 +57,7 @@ export class CategoriesService {
           data: {
             factoryId,
             name,
-            currentPrice: dto.currentPrice,
+            currentPrice: initialPrice,
           },
         });
 
@@ -55,7 +66,7 @@ export class CategoriesService {
             factoryId,
             categoryId: category.id,
             createdById: user.sub,
-            price: dto.currentPrice,
+            price: initialPrice,
             mode: PriceChangeMode.PROSPECTIVE,
             effectiveFrom: now,
             note: dto.note?.trim() ?? 'التسعيرة الأولية للصنف',
@@ -83,7 +94,6 @@ export class CategoriesService {
       orderBy: { createdAt: 'desc' },
     });
   }
-
 
   async findOne(user: RequestUser, id: string) {
     const factoryId = this.requireFactoryId(user);
@@ -115,9 +125,11 @@ export class CategoriesService {
       throw new BadRequestException('اسم الصنف لا يمكن أن يكون فارغاً');
     }
 
+    const nextPrice =
+      dto.currentPrice !== undefined ? toMoneyDecimal(dto.currentPrice) : null;
     const priceChanged =
-      dto.currentPrice !== undefined &&
-      Number(existing.currentPrice) !== dto.currentPrice;
+      nextPrice !== null && !existing.currentPrice.equals(nextPrice);
+    const mode = dto.mode ?? PriceChangeMode.PROSPECTIVE;
     const now = new Date();
 
     try {
@@ -126,16 +138,13 @@ export class CategoriesService {
           where: { id: existing.id },
           data: {
             name: nextName,
-            currentPrice:
-              dto.currentPrice !== undefined
-                ? dto.currentPrice
-                : existing.currentPrice,
+            currentPrice: nextPrice ?? existing.currentPrice,
             isActive:
               dto.isActive !== undefined ? dto.isActive : existing.isActive,
           },
         });
 
-        if (priceChanged && dto.currentPrice !== undefined) {
+        if (priceChanged && nextPrice !== null) {
           await tx.categoryPriceHistory.updateMany({
             where: {
               factoryId,
@@ -150,12 +159,95 @@ export class CategoriesService {
               factoryId,
               categoryId: existing.id,
               createdById: user.sub,
-              price: dto.currentPrice,
-              mode: dto.mode ?? PriceChangeMode.PROSPECTIVE,
+              price: nextPrice,
+              mode,
               effectiveFrom: now,
               note: dto.note?.trim() ?? null,
             },
           });
+
+          if (mode === PriceChangeMode.RETROACTIVE) {
+            const unsettledDeliveriesWhere = {
+              factoryId,
+              categoryId: existing.id,
+              status: { not: DeliveryStatus.REJECTED },
+              OR: [
+                { settlementId: null },
+                {
+                  settlement: {
+                    status: SettlementStatus.OPEN,
+                  },
+                },
+              ],
+            };
+
+            const affectedDeliveries = await tx.delivery.findMany({
+              where: unsettledDeliveriesWhere,
+              select: { id: true, settlementId: true },
+            });
+
+            if (affectedDeliveries.length > 0) {
+              await tx.delivery.updateMany({
+                where: unsettledDeliveriesWhere,
+                data: { baseUnitPrice: nextPrice },
+              });
+
+              const openSettlementIds = [
+                ...new Set(
+                  affectedDeliveries
+                    .map((d) => d.settlementId)
+                    .filter((sId): sId is string => sId !== null),
+                ),
+              ];
+
+              for (const settlementId of openSettlementIds) {
+                const settlement = await tx.settlement.findUnique({
+                  where: { id: settlementId },
+                  select: {
+                    id: true,
+                    openingBalance: true,
+                    expensesTotal: true,
+                    deliveries: {
+                      select: {
+                        quantity: true,
+                        baseUnitPrice: true,
+                        adjustedUnitPrice: true,
+                        status: true,
+                      },
+                    },
+                  },
+                });
+
+                if (!settlement) continue;
+
+                const deliveriesTotal = settlement.deliveries
+                  .filter((d) => d.status !== DeliveryStatus.REJECTED)
+                  .reduce((sum, d) => {
+                    const unitPrice = d.adjustedUnitPrice ?? d.baseUnitPrice;
+                    return sum.plus(unitPrice.mul(d.quantity));
+                  }, new Prisma.Decimal(0))
+                  .toDecimalPlaces(2);
+
+                const expensesTotal = settlement.expensesTotal;
+                const openingBalance = settlement.openingBalance;
+                const netBalance = deliveriesTotal
+                  .minus(expensesTotal)
+                  .toDecimalPlaces(2);
+                const closingBalance = openingBalance
+                  .plus(netBalance)
+                  .toDecimalPlaces(2);
+
+                await tx.settlement.update({
+                  where: { id: settlement.id },
+                  data: {
+                    deliveriesTotal,
+                    netBalance,
+                    closingBalance,
+                  },
+                });
+              }
+            }
+          }
         }
 
         return updated;
@@ -166,6 +258,75 @@ export class CategoriesService {
       }
       throw error;
     }
+  }
+
+  async previewPriceImpact(
+    user: RequestUser,
+    id: string,
+    proposedPrice: number,
+  ) {
+    const factoryId = this.requireFactoryId(user);
+    const category = await this.findOne(user, id);
+    const nextPrice = toMoneyDecimal(proposedPrice);
+
+    const unsettledDeliveriesWhere = {
+      factoryId,
+      categoryId: category.id,
+      status: { not: DeliveryStatus.REJECTED },
+      OR: [
+        { settlementId: null },
+        {
+          settlement: {
+            status: SettlementStatus.OPEN,
+          },
+        },
+      ],
+    };
+
+    const deliveries = await this.prisma.delivery.findMany({
+      where: unsettledDeliveriesWhere,
+      select: {
+        quantity: true,
+        baseUnitPrice: true,
+        adjustedUnitPrice: true,
+        settlementId: true,
+      },
+    });
+
+    const currentTotal = deliveries
+      .reduce((sum, d) => {
+        const unitPrice = d.adjustedUnitPrice ?? d.baseUnitPrice;
+        return sum.plus(unitPrice.mul(d.quantity));
+      }, new Prisma.Decimal(0))
+      .toDecimalPlaces(2);
+
+    const projectedTotal = deliveries
+      .reduce((sum, d) => {
+        const unitPrice = d.adjustedUnitPrice ?? nextPrice;
+        return sum.plus(unitPrice.mul(d.quantity));
+      }, new Prisma.Decimal(0))
+      .toDecimalPlaces(2);
+
+    const openSettlementIds = new Set(
+      deliveries
+        .map((d) => d.settlementId)
+        .filter((sId): sId is string => sId !== null),
+    );
+
+    const currentPrice = category.currentPrice;
+
+    return {
+      categoryId: category.id,
+      categoryName: category.name,
+      currentPrice: currentPrice.toFixed(2),
+      proposedPrice: nextPrice.toFixed(2),
+      priceDeltaPerUnit: nextPrice.minus(currentPrice).toFixed(2),
+      affectedDeliveriesCount: deliveries.length,
+      affectedOpenSettlementsCount: openSettlementIds.size,
+      currentDeliveriesTotal: currentTotal.toFixed(2),
+      projectedDeliveriesTotal: projectedTotal.toFixed(2),
+      estimatedDelta: projectedTotal.minus(currentTotal).toFixed(2),
+    };
   }
 
   async getPriceHistory(user: RequestUser, id: string) {
