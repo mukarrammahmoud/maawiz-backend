@@ -5,6 +5,7 @@ import { AuthModule } from "./auth/auth.module.js";
 import { PrismaModule } from "./prisma.module.js";
 import { CategoriesModule } from './categories/categories.module.js';
 import { DeliveriesModule } from './deliveries/deliveries.module.js';
+import { ExpensesModule } from './expenses/expenses.module.js';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { DeliveriesModule } from './deliveries/deliveries.module.js';
     AuthModule,
     CategoriesModule,
     DeliveriesModule,
+    ExpensesModule,
   ],
   controllers: [AppController],
 })
