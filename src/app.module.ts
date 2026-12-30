@@ -4,6 +4,9 @@ import { AppController } from "./app.controller.js";
 import { AuthModule } from "./auth/auth.module.js";
 import { PrismaModule } from "./prisma.module.js";
 import { CategoriesModule } from './categories/categories.module.js';
+import { DeliveriesModule } from './deliveries/deliveries.module.js';
+import { ExpensesModule } from './expenses/expenses.module.js';
+import { SettlementsModule } from './settlements/settlements.module.js';
 
 @Module({
   imports: [
@@ -11,7 +14,10 @@ import { CategoriesModule } from './categories/categories.module.js';
     PrismaModule,
     AuthModule,
     CategoriesModule,
+    DeliveriesModule,
+    ExpensesModule,
+    SettlementsModule,
   ],
   controllers: [AppController],
 })
-export class AppModule {}
+export class AppModule { }
