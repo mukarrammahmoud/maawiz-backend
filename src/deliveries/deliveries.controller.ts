@@ -1,34 +1,63 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
-import { DeliveriesService } from './deliveries.service.js';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import type { Request } from 'express';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/guards/roles.guard.js';
+import { Role } from '../generated/prisma/client.js';
+import { DeliveriesService, type RequestUser } from './deliveries.service.js';
 import { CreateDeliveryDto } from './dto/create-delivery.dto.js';
-import { UpdateDeliveryDto } from './dto/update-delivery.dto.js';
+import { QueryDeliveriesDto } from './dto/query-deliveries.dto.js';
+import { ReviewDeliveryDto } from './dto/review-delivery.dto.js';
 
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('deliveries')
 export class DeliveriesController {
-  constructor(private readonly deliveriesService: DeliveriesService) {}
+  constructor(private readonly deliveriesService: DeliveriesService) { }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER, Role.WORKER)
   @Post()
-  create(@Body() createDeliveryDto: CreateDeliveryDto) {
-    return this.deliveriesService.create(createDeliveryDto);
+  create(
+    @Req() req: Request & { user: RequestUser },
+    @Body() dto: CreateDeliveryDto,
+  ) {
+    return this.deliveriesService.create(req.user, dto);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER, Role.WORKER)
   @Get()
-  findAll() {
-    return this.deliveriesService.findAll();
+  findAll(
+    @Req() req: Request & { user: RequestUser },
+    @Query() query: QueryDeliveriesDto,
+  ) {
+    return this.deliveriesService.findAll(req.user, query);
   }
 
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER, Role.WORKER)
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.deliveriesService.findOne(+id);
+  findOne(
+    @Req() req: Request & { user: RequestUser },
+    @Param('id') id: string,
+  ) {
+    return this.deliveriesService.findOne(req.user, id);
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateDeliveryDto: UpdateDeliveryDto) {
-    return this.deliveriesService.update(+id, updateDeliveryDto);
-  }
-
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.deliveriesService.remove(+id);
+  @Roles(Role.FACTORY_OWNER, Role.FACTORY_MANAGER)
+  @Patch(':id/review')
+  review(
+    @Req() req: Request & { user: RequestUser },
+    @Param('id') id: string,
+    @Body() dto: ReviewDeliveryDto,
+  ) {
+    return this.deliveriesService.review(req.user, id, dto);
   }
 }
