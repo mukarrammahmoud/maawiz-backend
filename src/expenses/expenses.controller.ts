@@ -15,10 +15,11 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Role } from '../generated/prisma/client.js';
-import { ExpensesService, type RequestUser } from './expenses.service.js';
+import { ExpensesService } from './expenses.service.js';
 import { CreateExpenseDto } from './dto/create-expense.dto.js';
 import { QueryExpensesDto } from './dto/query-expenses.dto.js';
 import { UpdateExpenseDto } from './dto/update-expense.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('expenses')

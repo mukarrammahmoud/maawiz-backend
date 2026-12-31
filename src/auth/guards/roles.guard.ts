@@ -3,11 +3,12 @@ import {
     type ExecutionContext,
     ForbiddenException,
     Injectable,
+    UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '../../generated/prisma/client.js';
-import type { JwtPayload } from '../auth.service.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
+import type { JwtPayload } from '../types/jwt-payload.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -27,7 +28,7 @@ export class RolesGuard implements CanActivate {
         const user = req.user;
 
         if (!user) {
-            throw new ForbiddenException('غير مصرح بالوصول');
+            throw new UnauthorizedException('غير مصرح بالوصول');
         }
 
         if (user.role === Role.SUPER_ADMIN) {

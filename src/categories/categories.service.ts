@@ -15,13 +15,7 @@ import {
 import { PrismaService } from '../prisma.service.js';
 import type { CreateCategoryDto } from './dto/create-category.dto.js';
 import type { UpdateCategoryDto } from './dto/update-category.dto.js';
-
-export interface RequestUser {
-  sub: string;
-  phone: string;
-  role: string;
-  factoryId: string | null;
-}
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 function getPrismaCode(error: unknown): string | undefined {
   if (typeof error !== 'object' || error === null || !('code' in error)) {

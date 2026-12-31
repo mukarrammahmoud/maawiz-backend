@@ -14,10 +14,11 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Role } from '../generated/prisma/client.js';
-import { DeliveriesService, type RequestUser } from './deliveries.service.js';
+import { DeliveriesService } from './deliveries.service.js';
 import { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import { QueryDeliveriesDto } from './dto/query-deliveries.dto.js';
 import { ReviewDeliveryDto } from './dto/review-delivery.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('deliveries')

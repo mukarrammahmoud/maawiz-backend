@@ -15,13 +15,7 @@ import { PrismaService } from '../prisma.service.js';
 import type { CreateDeliveryDto } from './dto/create-delivery.dto.js';
 import type { QueryDeliveriesDto } from './dto/query-deliveries.dto.js';
 import type { ReviewDeliveryDto } from './dto/review-delivery.dto.js';
-
-export interface RequestUser {
-  sub: string;
-  phone: string;
-  role: Role;
-  factoryId: string | null;
-}
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 function toMoneyDecimal(value: number | string | Prisma.Decimal): Prisma.Decimal {
   return new Prisma.Decimal(value).toDecimalPlaces(2);

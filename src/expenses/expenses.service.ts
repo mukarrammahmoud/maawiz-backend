@@ -15,12 +15,7 @@ import type { CreateExpenseDto } from './dto/create-expense.dto.js';
 import type { QueryExpensesDto } from './dto/query-expenses.dto.js';
 import type { UpdateExpenseDto } from './dto/update-expense.dto.js';
 
-export interface RequestUser {
-  sub: string;
-  phone: string;
-  role: Role;
-  factoryId: string | null;
-}
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 function toMoneyDecimal(value: number | string | Prisma.Decimal): Prisma.Decimal {
   return new Prisma.Decimal(value).toDecimalPlaces(2);

@@ -9,13 +9,9 @@ import { Role } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma.service.js';
 import type { CreateAuthDto } from './dto/create-auth.dto.js';
 import type { LoginDto } from './dto/login.dto.js';
+import type { JwtPayload } from './types/jwt-payload.js';
 
-export interface JwtPayload {
-  sub: string;
-  phone: string;
-  role: Role;
-  factoryId: string | null;
-}
+
 
 function isPrismaUniqueConstraintError(error: unknown): boolean {
   return (

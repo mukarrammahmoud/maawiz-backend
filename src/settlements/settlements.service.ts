@@ -14,13 +14,8 @@ import {
 import { PrismaService } from '../prisma.service.js';
 import type { CreateSettlementDto } from './dto/create-settlement.dto.js';
 import type { QuerySettlementsDto } from './dto/query-settlements.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
-export interface RequestUser {
-  sub: string;
-  phone: string;
-  role: Role;
-  factoryId: string | null;
-}
 
 @Injectable()
 export class SettlementsService {
