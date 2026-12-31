@@ -52,6 +52,18 @@ export class UsersService {
     }
 
     async create(actor: RequestUser, dto: CreateUserDto) {
+        if (dto.role === Role.SUPER_ADMIN) {
+            throw new ForbiddenException(
+                'لا يمكن إنشاء مستخدم بدور SUPER_ADMIN عبر هذا المسار',
+            );
+        }
+
+        if (actor.role === Role.FACTORY_MANAGER && dto.role !== Role.WORKER) {
+            throw new ForbiddenException(
+                'صلاحية FACTORY_MANAGER تقتصر على إضافة العمال (WORKER) فقط',
+            );
+        }
+
         const factoryId = this.resolveTargetFactoryId(actor, dto.factoryId);
         const passwordHash = await bcrypt.hash(dto.password, 10);
         const now = new Date();
@@ -88,6 +100,40 @@ export class UsersService {
         }
     }
 
+    async update(actor: RequestUser, id: string, dto: UpdateUserDto) {
+        const existing = await this.findOne(actor, id);
+
+        if (dto.role === Role.SUPER_ADMIN) {
+            throw new ForbiddenException(
+                'لا يمكن ترقية أي مستخدم إلى دور SUPER_ADMIN',
+            );
+        }
+
+        if (actor.role === Role.FACTORY_MANAGER) {
+            if (existing.role !== Role.WORKER) {
+                throw new ForbiddenException(
+                    'لا يحق لـ FACTORY_MANAGER تعديل حسابات الإدارة أو الملاك',
+                );
+            }
+
+            if (dto.role !== undefined && dto.role !== Role.WORKER) {
+                throw new ForbiddenException(
+                    'لا يحق لـ FACTORY_MANAGER تعيين أو ترقية مستخدم إلى دور أعلى من WORKER',
+                );
+            }
+        }
+
+        return this.prisma.user.update({
+            where: { id: existing.id },
+            data: {
+                name: dto.name !== undefined ? dto.name.trim() : undefined,
+                role: dto.role,
+                isActive: dto.isActive,
+            },
+            select: safeUserSelect,
+        });
+    }
+
     async findAll(actor: RequestUser) {
         if (actor.role === Role.SUPER_ADMIN) {
             return this.prisma.user.findMany({
@@ -108,6 +154,10 @@ export class UsersService {
     }
 
     async findOne(actor: RequestUser, id: string) {
+        if (actor.role === Role.WORKER && actor.sub !== id) {
+            throw new ForbiddenException('لا يمكنك عرض ملف مستخدم آخر');
+        }
+
         const target = await this.prisma.user.findUnique({
             where: { id },
             select: safeUserSelect,
@@ -124,22 +174,26 @@ export class UsersService {
         return target;
     }
 
-    async update(actor: RequestUser, id: string, dto: UpdateUserDto) {
-        const existing = await this.findOne(actor, id);
-
-        return this.prisma.user.update({
-            where: { id: existing.id },
-            data: {
-                name: dto.name !== undefined ? dto.name.trim() : undefined,
-                role: dto.role,
-                isActive: dto.isActive,
-            },
-            select: safeUserSelect,
-        });
-    }
 
     async assignFactory(actor: RequestUser, id: string, dto: AssignFactoryDto) {
+        if (dto.role === Role.SUPER_ADMIN) {
+            throw new ForbiddenException(
+                'لا يمكن تعيين مستخدم بدور SUPER_ADMIN عبر نقل المعمل',
+            );
+        }
+
+        if (actor.role === Role.FACTORY_MANAGER) {
+            throw new ForbiddenException(
+                'لا يحق لـ FACTORY_MANAGER نقل المستخدمين بين المصانع',
+            );
+        }
+
         const existing = await this.findOne(actor, id);
+
+        if (existing.role === Role.SUPER_ADMIN) {
+            throw new ForbiddenException('لا يمكن نقل حساب SUPER_ADMIN بين المصانع');
+        }
+
         const now = new Date();
 
         const factory = await this.prisma.factory.findUnique({
@@ -181,6 +235,17 @@ export class UsersService {
 
     async offboard(actor: RequestUser, id: string) {
         const existing = await this.findOne(actor, id);
+
+        if (existing.role === Role.SUPER_ADMIN) {
+            throw new ForbiddenException('لا يمكن إنهاء خدمة حساب SUPER_ADMIN');
+        }
+
+        if (actor.role === Role.FACTORY_MANAGER && existing.role !== Role.WORKER) {
+            throw new ForbiddenException(
+                'لا يحق لـ FACTORY_MANAGER إنهاء خدمة حسابات الإدارة أو الملاك',
+            );
+        }
+
         const now = new Date();
 
         return this.prisma.$transaction(async (tx) => {
