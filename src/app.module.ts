@@ -8,6 +8,7 @@ import { DeliveriesModule } from './deliveries/deliveries.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { SettlementsModule } from './settlements/settlements.module.js';
 import { FactoriesModule } from './factories/factories.module.js';
+import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { FactoriesModule } from './factories/factories.module.js';
     ExpensesModule,
     SettlementsModule,
     FactoriesModule,
+    UsersModule,
   ],
   controllers: [AppController],
 })
