@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { JwtPayload } from '../auth.service.js';
+import type { JwtPayload } from '../types/jwt-payload';
 
 export const CurrentUser = createParamDecorator(
     (_data: unknown, ctx: ExecutionContext): JwtPayload => {

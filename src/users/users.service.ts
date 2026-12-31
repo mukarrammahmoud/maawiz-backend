@@ -11,13 +11,8 @@ import { PrismaService } from '../prisma.service.js';
 import type { AssignFactoryDto } from './dto/assign-factory.dto.js';
 import type { CreateUserDto } from './dto/create-user.dto.js';
 import type { UpdateUserDto } from './dto/update-user.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
-export interface RequestUser {
-    sub: string;
-    phone: string;
-    role: Role;
-    factoryId: string | null;
-}
 
 const safeUserSelect = {
     id: true,

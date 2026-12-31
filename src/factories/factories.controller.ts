@@ -4,9 +4,10 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Role } from '../generated/prisma/client.js';
-import { FactoriesService, type RequestUser } from './factories.service.js';
+import { FactoriesService } from './factories.service.js';
 import { CreateFactoryDto } from './dto/create-factory.dto.js';
 import { UpdateFactoryDto } from './dto/update-factory.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('factories')

@@ -13,9 +13,10 @@ import { Roles } from '../auth/decorators/roles.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
 import { Role } from '../generated/prisma/client.js';
-import { SettlementsService, type RequestUser } from './settlements.service.js';
+import { SettlementsService } from './settlements.service.js';
 import { CreateSettlementDto } from './dto/create-settlement.dto.js';
 import { QuerySettlementsDto } from './dto/query-settlements.dto.js';
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('settlements')

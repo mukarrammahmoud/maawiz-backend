@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '../../generated/prisma/client.js';
-import type { JwtPayload } from '../auth.service.js';
 import { ROLES_KEY } from '../decorators/roles.decorator.js';
+import type { JwtPayload } from '../types/jwt-payload.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {

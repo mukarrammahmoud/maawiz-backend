@@ -5,7 +5,7 @@ import {
     Injectable,
 } from '@nestjs/common';
 import { Role } from '../../generated/prisma/client.js';
-import type { JwtPayload } from '../auth.service.js';
+import type { JwtPayload } from '../types/jwt-payload';
 
 @Injectable()
 export class FactoryTenantGuard implements CanActivate {

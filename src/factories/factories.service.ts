@@ -8,12 +8,8 @@ import { PrismaService } from '../prisma.service.js';
 import type { CreateFactoryDto } from './dto/create-factory.dto.js';
 import type { UpdateFactoryDto } from './dto/update-factory.dto.js';
 
-export interface RequestUser {
-  sub: string;
-  phone: string;
-  role: Role;
-  factoryId: string | null;
-}
+import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
+
 
 @Injectable()
 export class FactoriesService {
