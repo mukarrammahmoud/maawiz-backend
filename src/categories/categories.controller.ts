@@ -17,7 +17,7 @@ import { Role } from '../generated/prisma/client.js';
 import { CategoriesService, } from './categories.service.js';
 import { CreateCategoryDto } from './dto/create-category.dto.js';
 import { UpdateCategoryDto } from './dto/update-category.dto.js';
-import type { PreviewPriceImpactDto } from './dto/preview-price-impact.dto.js';
+import { PreviewPriceImpactDto } from './dto/preview-price-impact.dto.js';
 import type { JwtPayload as RequestUser } from '../auth/types/jwt-payload.js';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
